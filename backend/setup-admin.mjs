@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import path from 'node:path';
+const root = process.env.MODEL_ROUTER_DATA_DIR || './data';
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const password = Buffer.concat(chunks).toString().replace(/\r?\n$/, '');
+if (password.length < 12 || password.length > 256) throw Error('Use 12–256 characters.');
+fs.mkdirSync(root, {recursive:true, mode:0o700});
+const salt = crypto.randomBytes(32);
+const hash = crypto.scryptSync(password, salt, 64, {N:16384,r:8,p:1});
+fs.writeFileSync(path.join(root,'admin.json'), JSON.stringify({salt:salt.toString('hex'),hash:hash.toString('hex')}), {flag:'wx',mode:0o600});
+console.log('Admin initialized.');
